@@ -1,0 +1,103 @@
+const Recepcion = require("./Recepcion");
+const RegistroClinico = require("./RegistroClinico");
+const Editor = require("./Editor");
+
+function horaAMinutos(hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function minutosAHora(mins) {
+  const h = String(Math.floor(mins / 60)).padStart(2, "0");
+  const m = String(mins % 60).padStart(2, "0");
+  return `${h}:${m}`;
+}
+
+const llegadas = [
+  { mascota: "Toby", tipo: "General", llegada: "08:00", motivo: "Chequeo general", costo: 60000 },
+  { mascota: "Max", tipo: "General", llegada: "08:05", motivo: "Vacuna refuerzo", costo: 75000 },
+  { mascota: "Luna", tipo: "Urgencia", llegada: "08:10", motivo: "Corte en pata", costo: 95000 },
+  { mascota: "Simón", tipo: "General", llegada: "08:20", motivo: "Control dental", costo: 80000 },
+  { mascota: "Kira", tipo: "Urgencia", llegada: "08:25", motivo: "Vómito agudo", costo: 110000 },
+  { mascota: "Nala", tipo: "General", llegada: "08:40", motivo: "Desparasitación", costo: 45000 },
+  { mascota: "Rocky", tipo: "Urgencia", llegada: "09:00", motivo: "Golpe vehicular", costo: 140000 },
+].sort((a, b) => horaAMinutos(a.llegada) - horaAMinutos(b.llegada));
+
+const recepcion = new Recepcion();
+const registro = new RegistroClinico();
+const editor = new Editor(registro);
+
+// Prueba con sala vacía
+console.log("Llamar con sala vacía:", recepcion.llamarSiguiente() ?? "Sala vacía, sin turnos pendientes.");
+
+const duracionAtencion = 20;
+let idxLlegada = 0;
+let reloj = horaAMinutos(llegadas[0].llegada);
+const reporteTurnos = [];
+
+while (idxLlegada < llegadas.length || recepcion.tienePendientes()) {
+  while (idxLlegada < llegadas.length && horaAMinutos(llegadas[idxLlegada].llegada) <= reloj) {
+    recepcion.registrarLlegada(llegadas[idxLlegada]);
+    idxLlegada++;
+  }
+
+  if (!recepcion.tienePendientes()) {
+    reloj = horaAMinutos(llegadas[idxLlegada].llegada);
+    continue;
+  }
+
+  const turno = recepcion.llamarSiguiente();
+  const minLlegada = horaAMinutos(turno.llegada);
+  const espera = reloj - minLlegada;
+
+  reporteTurnos.push({
+    orden: reporteTurnos.length + 1,
+    mascota: turno.mascota,
+    tipo: turno.tipo,
+    llegada: turno.llegada,
+    inicio: minutosAHora(reloj),
+    espera,
+  });
+
+  // Avanza el reloj los 20 minutos completos de atención
+  reloj += duracionAtencion;
+
+  // Registra llegadas ocurridas durante la atención antes de guardar en Editor
+  while (idxLlegada < llegadas.length && horaAMinutos(llegadas[idxLlegada].llegada) <= reloj) {
+    recepcion.registrarLlegada(llegadas[idxLlegada]);
+    idxLlegada++;
+  }
+
+  const atencionFinal = {
+    fecha: "Sábado",
+    motivo: turno.motivo,
+    veterinario: "Dr. Turno",
+    costo: turno.costo,
+  };
+
+  // Simulación de error en mascota equivocada + deshacer + registrar en la correcta
+  if (turno.mascota === "Luna") {
+    editor.agregar("Max", atencionFinal);
+    editor.deshacer();
+    editor.agregar("Luna", atencionFinal);
+  } else {
+    editor.agregar(turno.mascota, atencionFinal);
+  }
+}
+
+console.log("\n--- REPORTE DE SIMULACIÓN (7 TURNOS) ---");
+console.table(reporteTurnos);
+
+const urgencias = reporteTurnos.filter((t) => t.tipo === "Urgencia");
+const generales = reporteTurnos.filter((t) => t.tipo === "General");
+const promUrg = urgencias.reduce((acc, t) => acc + t.espera, 0) / urgencias.length;
+const promGen = generales.reduce((acc, t) => acc + t.espera, 0) / generales.length;
+
+console.log(`Promedio espera Urgencias: ${promUrg.toFixed(2)} min | Sin espera (0 min): ${urgencias.filter((t) => t.espera === 0).length}`);
+console.log(`Promedio espera Generales: ${promGen.toFixed(2)} min | Sin espera (0 min): ${generales.filter((t) => t.espera === 0).length}`);
+
+console.log("\n--- HISTORIALES ACTUALIZADOS ---");
+for (const mascota of registro.listarMascotas()) {
+  const lista = registro.obtenerHistorial(mascota);
+  console.log(`${mascota} (${lista.obtenerTamanio()}):`, lista.aArreglo().map((a) => a.motivo));
+}
