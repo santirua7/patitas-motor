@@ -76,3 +76,75 @@ Insertar después de la cola ([D] después de [C]):
 * **Justificación:** Se usa una `ListaEnlazada` por mascota porque permite agregar atenciones al final en $O(1)$ y manipular extremos sin desplazar elementos contiguos en memoria. Además, el control posquirúrgico de Mía (`costo: 0`) se conserva porque el contador de atenciones y el costo acumulado responden preguntas distintas.
 
 ---
+
+### MiniReto 5: Diagrama y medición de la Cola FIFO
+
+```text
+Encolar Lola, Toby, Mía:
+frente ──► [Lola] ──► [Toby] ──► [Mía] ◄── final
+
+Después de desencolar una vez (sale Lola):
+frente ──► [Toby] ──► [Mía] ◄── final
+```
+
+**Rendimiento con 100.000 turnos (reemplaza con tus tiempos de consola):**
+| Estructura | Encolar / `push` (100k) | Desencolar / `shift` (100k) | Complejidad |
+| :--- | :---: | :---: | :---: |
+| `Cola` con nodos | `~X ms` | `~X ms` | $O(1)$ / $O(1)$ |
+| `Array` (`push` / `shift`) | `~X ms` | `~X ms` | $O(1)$ amort. / $O(n)$ por operación |
+
+*Con `shift()` en un arreglo, cada extracción obliga a reindexar todos los elementos restantes, generando un costo total cuadrático $O(n^2)$ para vaciar 100.000 elementos.*
+
+---
+
+### MiniReto 6 y 8: Traza manual de la simulación del sábado
+
+| Orden | Mascota   | Tipo      | Llegada   | Inicio    | Espera    |
+| :---: | :---      | :---      | :---:     | :---:     | :---:     |
+| 1     | Toby      | General   | 08:00     | 08:00     | 0 min     |
+| 2     | Luna      | Urgencia  | 08:10     | 08:20     | 10 min    |
+| 3     | Kira      | Urgencia  | 08:25     | 08:40     | 15 min    |
+| 4     | Rocky     | Urgencia  | 09:00     | 09:00     | 0 min     |
+| 5     | Max       | General   | 08:05     | 09:20     | 75 min    |
+| 6     | Simón     | General   | 08:20     | 09:40     | 80 min    |
+| 7     | Nala      | General   | 08:40     | 10:00     | 80 min    |
+
+* **Promedio de espera Urgencias:** $(10 + 15 + 0) / 3 \approx 8{,}33$ minutos.
+* **Promedio de espera Consultas generales:** $(0 + 75 + 80 + 80) / 4 = 58{,}75$ minutos.
+* **Caso borde:** al llamar `llamarSiguiente()` con la sala vacía devuelve `null` y muestra un mensaje sin lanzar error.
+
+---
+
+### Comparación del cálculo manual vs. ejecución (`node src/simulacion.js`)
+
+Al comparar la tabla calculada a mano con la salida de `src/simulacion.js`, los **7 turnos**, sus **horas de inicio**, sus **minutos de espera** y ambos **promedios** coinciden sin diferencias:
+
+| Orden | Mascota   | Tipo      | Llegada   | Inicio (manual)   | Inicio (programa) | Espera |
+| :---: | :---      | :---      | :---:     | :---:             | :---:             | :---: |
+| 1     | Toby      | General   | 08:00     | 08:00             | 08:00             | 0 min |
+| 2     | Luna      | Urgencia  | 08:10     | 08:20             | 08:20             | 10 min |
+| 3     | Kira      | Urgencia  | 08:25     | 08:40             | 08:40             | 15 min |
+| 4     | Rocky     | Urgencia  | 09:00     | 09:00             | 09:00             | 0 min |
+| 5     | Max       | General   | 08:05     | 09:20             | 09:20             | 75 min |
+| 6     | Simón     | General   | 08:20     | 09:40             | 09:40             | 80 min |
+| 7     | Nala      | General   | 08:40     | 10:00             | 10:00             | 80 min |
+
+* **Promedio Urgencias:** `(10 + 15 + 0) / 3 = 8.33 min` (manual = programa).
+* **Promedio Generales:** `(0 + 75 + 80 + 80) / 4 = 58.75 min` (manual = programa).
+
+**Conclusión de depuración:** No hubo discrepancias en la corrida final. (Los casos típicos que romperían esta coincidencia son consultar `generales` antes que `urgencias` en `llamarSiguiente()` —lo que metería a Max antes que a Luna a las `08:20`— o no encolar las llegadas que ocurren mientras el consultorio está ocupado —lo que retrasaría a Rocky después de las `09:00`—.)
+
+---
+
+### MiniReto 7: Traza de los 8 pasos en `Editor` (dos pilas)
+
+| Paso  | Acción | Historial esperado | Pila `deshacer` (base → tope) | Pila `rehacer` (base → tope) |
+| :---: | :--- | :--- | :--- | :--- |
+| 1 | Agregar A | `[A]` | `[+A]` | `[]` |
+| 2 | Agregar B | `[A, B]` | `[+A, +B]` | `[]` |
+| 3 | Eliminar A | `[B]` | `[+A, +B, -A@0]` | `[]` |
+| 4 | Deshacer | `[A, B]` | `[+A, +B]` | `[-A@0]` |
+| 5 | Deshacer | `[A]` | `[+A]` | `[-A@0, +B]` |
+| 6 | Rehacer | `[A, B]` | `[+A, +B]` | `[-A@0]` |
+| 7 | Agregar C | `[A, B, C]` | `[+A, +B, +C]` | `[]` *(se limpia)* |
+| 8 | Rehacer | `[A, B, C]` | `[+A, +B, +C]` | `[]` *(sin efecto)* |
