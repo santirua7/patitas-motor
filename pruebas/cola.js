@@ -1,4 +1,4 @@
-const Cola = require("../src/Cola");
+const Cola = require("../src/estructuras/Cola");
 
 const cola = new Cola();
 const turnos = [
@@ -19,31 +19,31 @@ console.log("Sale primero:", cola.desencolar().mascota);
 console.log("Sale segundo:", cola.desencolar().mascota);
 console.log("Tamaño restante:", cola.tamanio());
 
-// Medición de 100.000 turnos: Cola con nodos vs Arreglo (push / shift)
-const N = 100000;
+// Medición de turnos: Cola con nodos vs Arreglo (push / shift)
+const N = Number(process.env.BENCH_N) || 100000;
 const colaNodos = new Cola();
 
-console.time("Cola Nodos - encolar 100k");
+console.time(`Cola Nodos - encolar ${N}`);
 for (let i = 0; i < N; i++) {
   colaNodos.encolar({ id: i });
 }
-console.timeEnd("Cola Nodos - encolar 100k");
+console.timeEnd(`Cola Nodos - encolar ${N}`);
 
-console.time("Cola Nodos - desencolar 100k");
+console.time(`Cola Nodos - desencolar ${N}`);
 while (!colaNodos.estaVacia()) {
   colaNodos.desencolar();
 }
-console.timeEnd("Cola Nodos - desencolar 100k");
+console.timeEnd(`Cola Nodos - desencolar ${N}`);
 
 const arreglo = [];
-console.time("Arreglo - push 100k");
+console.time(`Arreglo - push ${N}`);
 for (let i = 0; i < N; i++) {
   arreglo.push({ id: i });
 }
-console.timeEnd("Arreglo - push 100k");
+console.timeEnd(`Arreglo - push ${N}`);
 
-console.time("Arreglo - shift 100k");
+console.time(`Arreglo - shift ${N}`);
 while (arreglo.length > 0) {
   arreglo.shift();
 }
-console.timeEnd("Arreglo - shift 100k");
+console.timeEnd(`Arreglo - shift ${N}`);

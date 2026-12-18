@@ -148,3 +148,100 @@ Al comparar la tabla calculada a mano con la salida de `src/simulacion.js`, los 
 | 6 | Rehacer | `[A, B]` | `[+A, +B]` | `[-A@0]` |
 | 7 | Agregar C | `[A, B, C]` | `[+A, +B, +C]` | `[]` *(se limpia)* |
 | 8 | Rehacer | `[A, B, C]` | `[+A, +B, +C]` | `[]` *(sin efecto)* |
+
+### Tabla resumen de estructuras (MiniReto 8 y 12)
+
+| Estructura | Principio | Uso en Patitas | Operaciones clave y complejidad |
+| :--- | :--- | :--- | :--- |
+| `ListaEnlazada` | Secuencial | Historial clínico por mascota | `agregarAlInicio`/`Final` $O(1)$, `buscar`/`eliminar` $O(n)$ |
+| `Cola` | FIFO | Turnos de urgencias y generales | `encolar` $O(1)$, `desencolar` $O(1)$, `verFrente` $O(1)$ |
+| `Pila` | LIFO | Deshacer y rehacer en `Editor` | `apilar` $O(1)$, `desapilar` $O(1)$, `verTope` $O(1)$ |
+| `Map` | Clave-valor | Índice `mascota -> ListaEnlazada` | `get` / `set` / `has` $O(1)$ promedio |
+| Árbol recursivo | Jerárquico | Catálogo de servicios | Recorrido completo $O(V + E)$ |
+
+---
+
+## Día 3: Recursividad y cierre (v1.0)
+
+### MiniReto 9: Caso base, reducción, combinación y pila de llamadas
+
+* **`contarServicios(categoria)`:**
+  * *Caso base:* categoría sin subcategorías (devuelve solo `categoria.servicios.length`).
+  * *Reducción:* llamar `contarServicios(sub)` para cada subcategoría.
+  * *Combinación:* `propios + suma de los conteos de las ramas hijas`.
+* **`listarCatalogo(categoria, nivel)`:**
+  * *Caso base:* sin subcategorías (solo imprime nombre y servicios locales).
+  * *Reducción:* llamar con `nivel + 1` en cada subcategoría.
+  * *Combinación:* salida ordenada con sangría proporcional a `nivel`.
+* **`profundidad(categoria)`:**
+  * *Caso base:* sin subcategorías → retorna `1`.
+  * *Reducción:* calcular la profundidad de cada subcategoría.
+  * *Combinación:* `1 + max(profundidades hijas)`.
+
+**Pila de llamadas de `contarServicios` para `Cirugías`:**
+1. `contarServicios(Cirugías)` → propios `0`, invoca hijas:
+2. → `contarServicios(Esterilización)` → retorna `2` (`Gata` y `Perra`).
+3. → `contarServicios(Limpieza dental)` → retorna `1` (`Con anestesia`).
+4. `contarServicios(Cirugías)` combina `0 + 2 + 1` y retorna **`3`**.
+
+---
+
+### MiniReto 10: Contraste numérico de `precioPaquete` en `Cirugías`
+
+* **Correcto (sumar toda la rama y descontar 10% una sola vez):**
+  $$280.000 + 350.000 + 150.000 = 780.000 \text{ COP} \implies 780.000 \times 0{,}90 = 702.000 \text{ COP}$$
+* **Incorrecto (descontar en cada subcategoría y volver a descontar en `Cirugías`):**
+  $$702.000 \times 0{,}90 = 631.800 \text{ COP}$$
+  Se aplica un descuento compuesto no deseado.
+
+---
+
+### MiniReto 11: Iterativo vs. recursivo en `ListaEnlazada`
+
+| Operación | Versión iterativa | Versión recursiva | Decisión para el motor |
+| :--- | :--- | :--- | :--- |
+| Obtener tamaño | Tiempo $O(1)$, memoria $O(1)$ (`this.tamanio`) | Tiempo $O(n)$, memoria $O(n)$ (pila) | Usar **iterativa / propiedad almacenada** |
+| Costo total | Tiempo $O(n)$, memoria $O(1)$ | Tiempo $O(n)$, memoria $O(n)$ (pila) | Usar **iterativa** para evitar `RangeError` |
+| Buscar | Tiempo $O(n)$, memoria $O(1)$ | Tiempo $O(n)$, memoria $O(n)$ (pila) | Usar **iterativa** en historiales largos |
+| Imprimir al revés | Requiere pila/arreglo auxiliar $O(n)$ | Tiempo $O(n)$, memoria $O(n)$ (pila implícita) | Recursiva es útil solo en historiales cortos |
+
+*Con 100.000 atenciones, `tamanioRecursivo()` puede lanzar un `RangeError: Maximum call stack size exceeded` en Node.js porque cada llamada consume un marco en la pila de ejecución.*
+
+#### ¿Por qué `imprimirAlReves()` no necesita arreglos ni pilas explícitas?
+Cada llamada recursiva se apila en la **pila de llamadas (*call stack*)** del motor de JavaScript (que sigue el principio **LIFO**). Como `console.log(...)` está escrito **después** de la llamada recursiva `this.imprimirAlReves(nodo.siguiente)`, ninguna atención se imprime mientras se avanza hacia el final. Solo cuando se alcanza el caso base (`nodo === null`) la pila empieza a desapilarse en orden inverso, imprimiendo primero la atención más reciente y al final la más antigua.
+
+---
+
+### Decisión oficial para el motor (`ListaEnlazada`)
+
+Para el motor de **Patitas** se deja la **versión iterativa como oficial** en las operaciones lineales principales, y la **recursiva solo para impresión inversa en historiales pequeños**:
+
+| Operación | Versión oficial | Justificación |
+| :--- | :--- | :--- |
+| `obtenerTamanio()` | **Iterativa (con contador)** | Es $O(1)$ en tiempo y $O(1)$ en memoria. La versión recursiva es $O(n)$ en tiempo y memoria, y se desborda (`RangeError`) con listas grandes (ej. 100.000 nodos). |
+| `costoTotal()` | **Iterativa** | Recorre la lista en $O(n)$ usando $O(1)$ de memoria extra. Evita saturar la pila de llamadas (*call stack*) si una mascota acumula miles de atenciones. |
+| `buscar(condicion)` | **Iterativa** | Tiene la misma complejidad de tiempo $O(n)$ en el peor caso, pero usa $O(1)$ de memoria frente a $O(n)$ de la recursiva, además de evitar el costo de apilar un marco por cada nodo. |
+| `imprimirAlReves()` | **Recursiva (con precaución)** | Aprovecha la pila de llamadas (LIFO) para invertir el orden sin crear arreglos ni pilas explícitas. Es adecuada y legible para historiales clínicos reales (decenas de atenciones), aunque en producción se reemplazaría por una pila explícita o lista doblemente enlazada si se esperan decenas de miles de registros. |
+
+**Criterio general:** En listas enlazadas lineales (un solo camino por nodo), la iteración suele ser preferible en JavaScript porque el motor no garantiza optimización de llamadas de cola (*tail call optimization*), por lo que la recursión lineal siempre arriesga un `Maximum call stack size exceeded`. En cambio, la recursión sí brilla en estructuras ramificadas como el árbol del catálogo de servicios.
+
+
+## Cierre de la bitácora — Resumen por MiniReto
+
+| MiniReto | Qué se construyó | Estructura / enfoque elegido | Por qué se eligió |
+| :--- | :--- | :--- | :--- |
+| **1** | Enlaces manuales de 3 nodos para el historial de Lola y análisis de corte de cabeza | `Nodo` (enlace simple) | Permite encadenar registros sin tamaño fijo inicial; cortar `cabeza.siguiente` deja el resto inalcanzable sin otra referencia. |
+| **2** | Implementación base de `ListaEnlazada` con inserciones, búsqueda, eliminación y recorrido | Lista simplemente enlazada (`cabeza`, `cola`, `tamanio`) | Inserciones en extremos y conteo en $O(1)$ manteniendo el orden cronológico de atenciones. |
+| **3** | Integración de historiales por mascota en `RegistroClinico` | `Map` (o diccionario) + `ListaEnlazada` | Acceso directo al historial de cada mascota sin recorrer todas las atenciones de la clínica. |
+| **4** | Implementación de `Cola` enlazada (`frente`, `final`) y pruebas de comportamiento | Cola FIFO | Garantiza el orden de llegada en $O(1)$ para `encolar` y `desencolar` sin desplazamientos de arreglo. |
+| **5** | `Recepcion` con separación de turnos urgentes y generales | Dos `Cola` FIFO (`urgencias` y `generales`) | Permite priorizar emergencias en $O(1)$ sin perder el orden FIFO dentro de cada fila. |
+| **6** | Simulación de la mañana del sábado, validación con cálculo manual y promedios de espera | `Recepcion` + reloj de simulación | Modela llegadas, tiempos de atención de 20 min y prioridad de urgencias de forma reproducible. |
+| **7** | Implementación de `Pila` enlazada (`tope`) y `Editor` con `deshacer` y `rehacer` | Dos `Pila` LIFO | Revertir y reaplicar la última acción exige acceso LIFO en $O(1)$, limpiando `rehacer` ante una nueva edición. |
+| **8** | Simulación completa con corrección de error vía `Editor`, reporte final y validación de sala vacía | `Recepcion` + `RegistroClinico` + `Editor` | Integra el flujo extremo a extremo y evita excepciones cuando no hay turnos pendientes. |
+| **9** | Modelado jerárquico del catálogo de servicios de Patitas | Árbol recursivo (categorías y servicios) | Representa de forma natural subcategorías anidadas y precios por nivel. |
+| **10** | Consultas `buscarServicio`, `rutaDeServicio`, `precioPaquete` y `serviciosEnRango` | Recorrido recursivo en árbol con descuento único al final | Facilita búsquedas en profundidad y rutas completas; separar el descuento evita rebajas compuestas. |
+| **11** | Métodos recursivos en `ListaEnlazada`, prueba de 100.000 nodos y tabla comparativa | Iteración oficial / recursión limitada a `imprimirAlReves` | Evita desbordamientos de pila (*call stack*) en listas largas; la recursión se reserva para el árbol y la impresión inversa acotada. |
+| **12** | Reorganización modular, `README.md` final del producto y cierre de bitácora | Arquitectura por capas (`estructuras/`, `dominio/`, `simulacion.js`) | Separa responsabilidades y deja el repositorio listo para demostración, pruebas y entrega. |
+
+### Conclusión general
+En **Patitas**, la elección de estructura siguió el acceso real de cada dominio: **colas FIFO** para turnos, **pilas LIFO** para deshacer/rehacer, **listas enlazadas** para historiales secuenciales y **árboles recursivos** para el catálogo jerárquico, reservando la iteración en listas lineales para proteger la memoria de la pila de llamadas.

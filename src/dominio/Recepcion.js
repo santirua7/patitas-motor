@@ -1,4 +1,4 @@
-const Cola = require("./Cola");
+const Cola = require("../estructuras/Cola");
 
 class Recepcion {
   constructor() {
@@ -7,7 +7,7 @@ class Recepcion {
   }
 
   registrarLlegada(turno) {
-    if (turno.tipo === "Urgencia") {
+    if (turno?.tipo === "Urgencia") {
       this.urgencias.encolar(turno);
     } else {
       this.generales.encolar(turno);

@@ -116,8 +116,39 @@ class ListaEnlazada {
 
     return null;
   }
+
+  tamanioRecursivo(nodo = this.cabeza) {
+    if (nodo === null) return 0;
+    return 1 + this.tamanioRecursivo(nodo.siguiente);
+  }
+
+  sumarRecursivo(selector = (dato) => dato, nodo = this.cabeza) {
+    if (nodo === null) return 0;
+    const valor = Number(selector(nodo.dato)) || 0;
+    return valor + this.sumarRecursivo(selector, nodo.siguiente);
+  }
+
+  costoTotalRecursivo(nodo = this.cabeza) {
+    return this.sumarRecursivo((dato) => dato?.costo, nodo);
+  }
+
+  buscarRecursivo(condicion, nodo = this.cabeza) {
+    if (nodo === null) return null;
+    if (condicion(nodo.dato)) return nodo.dato;
+    return this.buscarRecursivo(condicion, nodo.siguiente);
+  }
+
+  imprimirAlReves(nodo = this.cabeza, formatear = null) {
+    if (nodo === null) return;
+    this.imprimirAlReves(nodo.siguiente, formatear);
+    if (typeof formatear === "function") {
+      console.log(formatear(nodo.dato));
+      return;
+    }
+    const { fecha, motivo, costo } = nodo.dato ?? {};
+    const costoFmt = Number(costo || 0).toLocaleString("es-CO");
+    console.log(`${fecha ?? ""} - ${motivo ?? ""} (${costoFmt} COP)`);
+  }
 }
-
-
 
 module.exports = ListaEnlazada;

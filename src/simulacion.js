@@ -1,6 +1,6 @@
-const Recepcion = require("./Recepcion");
-const RegistroClinico = require("./RegistroClinico");
-const Editor = require("./Editor");
+const Recepcion = require("./dominio/Recepcion");
+const RegistroClinico = require("./dominio/RegistroClinico");
+const Editor = require("./dominio/Editor");
 
 function horaAMinutos(hhmm) {
   const [h, m] = hhmm.split(":").map(Number);
@@ -11,6 +11,22 @@ function minutosAHora(mins) {
   const h = String(Math.floor(mins / 60)).padStart(2, "0");
   const m = String(mins % 60).padStart(2, "0");
   return `${h}:${m}`;
+}
+
+function llamarSiguienteSeguro(recepcion) {
+  if (typeof recepcion.llamarSiguienteSeguro === "function") {
+    return recepcion.llamarSiguienteSeguro();
+  }
+  if (typeof recepcion.estaVacia === "function" && recepcion.estaVacia()) {
+    console.log("Sala vacía: no hay turnos pendientes por llamar.");
+    return null;
+  }
+  const turno = recepcion.llamarSiguiente();
+  if (!turno) {
+    console.log("Sala vacía: no hay turnos pendientes por llamar.");
+    return null;
+  }
+  return turno;
 }
 
 const llegadas = [
@@ -27,8 +43,11 @@ const recepcion = new Recepcion();
 const registro = new RegistroClinico();
 const editor = new Editor(registro);
 
-// Prueba con sala vacía
-console.log("Llamar con sala vacía:", recepcion.llamarSiguiente() ?? "Sala vacía, sin turnos pendientes.");
+// 4. Validación de seguridad con sala vacía
+const turnoSinFila = llamarSiguienteSeguro(recepcion);
+if (!turnoSinFila) {
+  console.log("Verificación OK: llamar con sala vacía no produjo fallos.");
+}
 
 const duracionAtencion = 20;
 let idxLlegada = 0;
@@ -46,7 +65,11 @@ while (idxLlegada < llegadas.length || recepcion.tienePendientes()) {
     continue;
   }
 
-  const turno = recepcion.llamarSiguiente();
+  const turno = llamarSiguienteSeguro(recepcion);
+  if (!turno) {
+    break;
+  }
+
   const minLlegada = horaAMinutos(turno.llegada);
   const espera = reloj - minLlegada;
 
@@ -75,7 +98,7 @@ while (idxLlegada < llegadas.length || recepcion.tienePendientes()) {
     costo: turno.costo,
   };
 
-  // Simulación de error en mascota equivocada + deshacer + registrar en la correcta
+  // 1 y 2. Registro vía Editor + simulación de error, deshacer y registro correcto
   if (turno.mascota === "Luna") {
     editor.agregar("Max", atencionFinal);
     editor.deshacer();
@@ -85,19 +108,38 @@ while (idxLlegada < llegadas.length || recepcion.tienePendientes()) {
   }
 }
 
-console.log("\n--- REPORTE DE SIMULACIÓN (7 TURNOS) ---");
+// 3. Reporte de atención (orden, horas, esperas y promedios)
+console.log("\n=== REPORTE DE ATENCIÓN (MAÑANA DEL SÁBADO) ===");
 console.table(reporteTurnos);
 
 const urgencias = reporteTurnos.filter((t) => t.tipo === "Urgencia");
 const generales = reporteTurnos.filter((t) => t.tipo === "General");
-const promUrg = urgencias.reduce((acc, t) => acc + t.espera, 0) / urgencias.length;
-const promGen = generales.reduce((acc, t) => acc + t.espera, 0) / generales.length;
+const promUrg = urgencias.length > 0 ? urgencias.reduce((acc, t) => acc + t.espera, 0) / urgencias.length : 0;
+const promGen = generales.length > 0 ? generales.reduce((acc, t) => acc + t.espera, 0) / generales.length : 0;
 
-console.log(`Promedio espera Urgencias: ${promUrg.toFixed(2)} min | Sin espera (0 min): ${urgencias.filter((t) => t.espera === 0).length}`);
-console.log(`Promedio espera Generales: ${promGen.toFixed(2)} min | Sin espera (0 min): ${generales.filter((t) => t.espera === 0).length}`);
+console.log(
+  `Promedio espera Urgencias: ${promUrg.toFixed(2)} min | Sin espera (0 min): ${urgencias.filter((t) => t.espera === 0).length}`
+);
+console.log(
+  `Promedio espera Generales: ${promGen.toFixed(2)} min | Sin espera (0 min): ${generales.filter((t) => t.espera === 0).length}`
+);
 
-console.log("\n--- HISTORIALES ACTUALIZADOS ---");
+// 3. Historiales actualizados al cierre
+console.log("\n=== HISTORIALES ACTUALIZADOS ===");
+let totalAtenciones = 0;
+
 for (const mascota of registro.listarMascotas()) {
   const lista = registro.obtenerHistorial(mascota);
-  console.log(`${mascota} (${lista.obtenerTamanio()}):`, lista.aArreglo().map((a) => a.motivo));
+  const atenciones = lista.aArreglo();
+  totalAtenciones += atenciones.length;
+
+  console.log(`\n${mascota} (${atenciones.length} atención/es):`);
+  for (const a of atenciones) {
+    const costoFmt = (Number(a?.costo) || 0).toLocaleString("es-CO");
+    console.log(
+      `  - [${a.fecha}] ${a.motivo} | ${a.veterinario} | ${costoFmt} COP`
+    );
+  }
 }
+
+console.log(`\nTotal de atenciones registradas al cierre: ${totalAtenciones}`);

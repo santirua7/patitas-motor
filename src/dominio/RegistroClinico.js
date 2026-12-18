@@ -1,4 +1,4 @@
-const ListaEnlazada = require("./ListaEnlazada");
+const ListaEnlazada = require("../estructuras/ListaEnlazada");
 
 class RegistroClinico {
   constructor() {
@@ -22,7 +22,7 @@ class RegistroClinico {
     if (!lista) return 0;
     let total = 0;
     lista.recorrer((atencion) => {
-      total += atencion.costo;
+      total += Number(atencion?.costo) || 0;
     });
     return total;
   }
@@ -33,13 +33,12 @@ class RegistroClinico {
 
     let ultimaVacuna = null;
     lista.recorrer((atencion) => {
-      if (/vacun/i.test(atencion.motivo)) {
+      if (/vacun/i.test(atencion?.motivo ?? "")) {
         ultimaVacuna = atencion;
       }
     });
 
-    if (!ultimaVacuna) return null;
-    return lista.buscar((item) => item === ultimaVacuna);
+    return ultimaVacuna;
   }
 
   listarMascotas() {

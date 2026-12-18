@@ -1,4 +1,4 @@
-const RegistroClinico = require("./RegistroClinico");
+const RegistroClinico = require("./dominio/RegistroClinico");
 
 const registro = new RegistroClinico();
 
@@ -21,10 +21,11 @@ for (const mascota of registro.listarMascotas()) {
 
   console.log(`\n=== ${mascota} ===`);
   lista.recorrer((a) => {
-    console.log(`  - ${a.fecha}: ${a.motivo} (${a.veterinario}) - ${a.costo.toLocaleString("es-CO")} COP`);
+    const costoFmt = (Number(a?.costo) || 0).toLocaleString("es-CO");
+    console.log(`  - ${a.fecha}: ${a.motivo} (${a.veterinario}) - ${costoFmt} COP`);
   });
   console.log(`Atenciones: ${lista.obtenerTamanio()}`);
-  console.log(`Costo total: ${total.toLocaleString("es-CO")} COP`);
+  console.log(`Costo total: ${(Number(total) || 0).toLocaleString("es-CO")} COP`);
   console.log(
     `Última vacunación: ${ultimaVac ? `${ultimaVac.fecha} ${ultimaVac.motivo}` : "Sin registro"}`
   );

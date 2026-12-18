@@ -1,4 +1,4 @@
-const Nodo = require("../src/Nodo");
+const Nodo = require("../src/estructuras/Nodo");
 
 const n3 = new Nodo({
   fecha: "20/05",
@@ -27,19 +27,23 @@ const cabeza = new Nodo(
   n2
 );
 
-// Recorrido para imprimir atenciones
-let actual = cabeza;
-while (actual !== null) {
-  const { fecha, motivo, veterinario, costo } = actual.dato;
-  console.log(`${fecha} | ${motivo} | ${veterinario} | ${costo.toLocaleString("es-CO")} COP`);
-  actual = actual.siguiente;
+function imprimirCadena(nodoInicial) {
+  let actual = nodoInicial;
+  while (actual !== null) {
+    const { fecha, motivo, veterinario, costo } = actual.dato;
+    const costoFmt = Number(costo).toLocaleString("es-CO");
+    console.log(`${fecha} | ${motivo} | ${veterinario} | ${costoFmt} COP`);
+    actual = actual.siguiente;
+  }
 }
+
+imprimirCadena(cabeza);
 
 // Recorrido para sumar costos
 let totalCosto = 0;
-actual = cabeza;
+let actual = cabeza;
 while (actual !== null) {
-  totalCosto += actual.dato.costo;
+  totalCosto += Number(actual.dato.costo) || 0;
   actual = actual.siguiente;
 }
 console.log("Costo total de Lola:", totalCosto.toLocaleString("es-CO"), "COP");
@@ -49,3 +53,4 @@ const enlaceOriginal = cabeza.siguiente;
 cabeza.siguiente = null;
 console.log("Con enlace cortado, solo llega a:", cabeza.dato.motivo);
 cabeza.siguiente = enlaceOriginal;
+console.log("Enlace restaurado; siguiente nodo:", cabeza.siguiente?.dato?.motivo ?? null);

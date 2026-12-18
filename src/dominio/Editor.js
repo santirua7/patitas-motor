@@ -1,4 +1,5 @@
-const Pila = require("./Pila");
+const Pila = require("../estructuras/Pila");
+const ListaEnlazada = require("../estructuras/ListaEnlazada");
 
 class Editor {
   constructor(registroClinico) {
@@ -36,10 +37,9 @@ class Editor {
       return;
     }
 
-    // Insertar exactamente en el índice indicado
     const items = lista.aArreglo();
     items.splice(posicion, 0, dato);
-    const nuevaLista = new (require("./ListaEnlazada"))();
+    const nuevaLista = new ListaEnlazada();
     for (const item of items) {
       nuevaLista.agregarAlFinal(item);
     }
